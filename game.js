@@ -7,7 +7,7 @@ const ctx = canvas.getContext('2d');
 
 // --- Configuration ---
 const CONFIG = {
-    GRAVITY: 20000000000,
+    GRAVITY: 0.8,
     JUMP_FORCE: -14,
     FORWARD_SPEED: 7,
     GROUND_Y: 450,
@@ -19,7 +19,7 @@ const CONFIG = {
         block: '#ffffff',
         ground: '#1a1a2e',
         trail: 'rgba(0, 242, 255, 0.3)'
-    }
+    }   
 };
 
 // --- Game State ---

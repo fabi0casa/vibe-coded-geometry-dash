@@ -10,11 +10,6 @@ The project follows a simple static website structure.
 
 # Building and Running
 
-## Commands
-- **Run:** Open `index.html` in any modern web browser.
-- **Build:** No build step is currently configured.
-- **Test:** No testing framework is currently configured.
-
 # Development Conventions
 
 - **HTML:** Use semantic HTML5 elements.
