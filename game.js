@@ -171,10 +171,11 @@ class Obstacle {
             // Simplified spike collision (rect-rect for robustness)
             // Making it slightly smaller for "fairness"
             const padding = 8;
-            return (px + ps - padding > this.x && 
-                    px + padding < this.x + this.w && 
-                    py + ps - padding > this.y && 
-                    py + padding < this.y + this.h);
+            const hit = (px + ps - padding > this.x && 
+                         px + padding < this.x + this.w && 
+                         py + ps - padding > this.y && 
+                         py + padding < this.y + this.h);
+            return hit ? 'DEATH' : false;
         } else {
             // Block collision
             if (px + ps > this.x && px < this.x + this.w && py + ps > this.y && py < this.y + this.h) {
