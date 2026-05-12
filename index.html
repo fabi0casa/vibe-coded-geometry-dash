@@ -3,52 +3,43 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Neon Dash: Elias' Wrath</title>
+    <title>Neon Dash: ANIQUILAÇÃO</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div id="game-container">
         <canvas id="gameCanvas"></canvas>
+        <div id="scare-layer"></div>
+        <div id="glitch-overlay"></div>
+        
         <div id="ui-layer">
             <div id="menu" class="overlay">
-                <h1>NEON DASH</h1>
-                <div class="level-grid">
-                    <div class="level-card" onclick="selectLevel(0)">
-                        <h3>LEVEL 1</h3>
-                        <p>The Spark</p>
-                    </div>
-                    <div id="card-1" class="level-card locked" onclick="selectLevel(1)">
-                        <h3>LEVEL 2</h3>
-                        <p>Upside Down</p>
-                    </div>
-                    <div id="card-2" class="level-card locked" onclick="selectLevel(2)">
-                        <h3>LEVEL 3</h3>
-                        <p>BOSS: ELIAS</p>
-                    </div>
-                </div>
+                <h1>NEON DASH: ANIQUILAÇÃO</h1>
+                <div class="level-grid" id="level-grid"></div>
+                <p style="margin-top: 20px;">SPACE: Jump | SHIFT/X: Attack Elias</p>
             </div>
             
             <div id="game-over" class="overlay hidden">
-                <h1>CRASHED</h1>
+                <h1 style="color: var(--neon-red);">EXTERMINATED</h1>
                 <p id="progress-text">Progress: 0%</p>
                 <button onclick="startGame()">RETRY</button>
-                <button onclick="showMenu()">MENU</button>
+                <button onclick="showMenu()">QUIT</button>
             </div>
             
             <div id="win" class="overlay hidden">
-                <h1>LEVEL CLEAR!</h1>
-                <p id="win-text">Next level unlocked.</p>
-                <button id="next-btn" onclick="nextLevel()">CONTINUE</button>
+                <h1 style="color: var(--neon-yellow);">LEVEL CLEAR</h1>
+                <p id="win-text"></p>
+                <button id="next-btn" onclick="nextLevel()">NEXT PHASE</button>
                 <button onclick="showMenu()">MENU</button>
             </div>
             
             <div id="hud" class="hidden">
-                <div id="progress-bar-container">
-                    <div id="progress-bar"></div>
+                <div class="bar-container"><div id="progress-bar"></div></div>
+                <div id="boss-health-container">
+                    <p style="color: var(--neon-red); font-size: 0.8rem; margin-bottom: 2px;">ELIAS VITALITY</p>
+                    <div class="bar-container"><div id="boss-health-bar"></div></div>
                 </div>
             </div>
-
-            <div id="boss-dialogue"></div>
         </div>
     </div>
     <script src="game.js"></script>

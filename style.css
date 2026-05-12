@@ -3,7 +3,8 @@
     --neon-pink: #ff00ea;
     --neon-yellow: #ffff00;
     --neon-orange: #ffaa00;
-    --bg-dark: #0a0a12;
+    --neon-red: #ff0000;
+    --bg-dark: #05050a;
 }
 
 * {
@@ -16,25 +17,19 @@
 body {
     background-color: #000;
     overflow: hidden;
-    display: flex;
-    justify-content: center;
-    align-items: center;
+    width: 100vw;
     height: 100vh;
 }
 
 #game-container {
     position: relative;
-    width: 100vw;
-    height: 100vh;
+    width: 100%;
+    height: 100%;
     background: var(--bg-dark);
-    box-shadow: 0 0 50px rgba(0, 0, 0, 0.5);
-    overflow: hidden;
 }
 
 canvas {
     display: block;
-    width: 100%;
-    height: 100%;
 }
 
 .overlay {
@@ -47,102 +42,101 @@ canvas {
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    background: rgba(10, 10, 18, 0.9);
+    background: rgba(0, 0, 0, 0.9);
     color: white;
-    z-index: 10;
+    z-index: 100;
     text-align: center;
+    backdrop-filter: blur(10px);
 }
 
-.hidden {
-    display: none !important;
-}
+.hidden { display: none !important; }
 
 h1 {
-    font-size: 3.5rem;
-    margin-bottom: 1rem;
-    text-shadow: 0 0 20px var(--neon-blue);
-    letter-spacing: 5px;
+    font-size: 5rem;
+    margin-bottom: 2rem;
+    text-shadow: 0 0 30px var(--neon-blue);
+    letter-spacing: 10px;
 }
 
 .level-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 20px;
-    margin-top: 20px;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 15px;
+    max-width: 800px;
 }
 
 .level-card {
-    padding: 20px;
-    border: 2px solid #333;
+    padding: 15px;
+    border: 1px solid #444;
     cursor: pointer;
-    transition: all 0.3s;
-    width: 150px;
+    background: #111;
+    transition: 0.2s;
 }
 
-.level-card.locked {
-    opacity: 0.5;
-    cursor: not-allowed;
-    background: #222;
-}
-
+.level-card.locked { opacity: 0.3; cursor: not-allowed; }
 .level-card:not(.locked):hover {
     border-color: var(--neon-blue);
-    box-shadow: 0 0 15px var(--neon-blue);
-    transform: translateY(-5px);
-}
-
-button {
-    margin-top: 20px;
-    padding: 10px 30px;
-    background: transparent;
-    border: 2px solid var(--neon-blue);
-    color: var(--neon-blue);
-    cursor: pointer;
-    font-weight: bold;
+    box-shadow: 0 0 20px var(--neon-blue);
+    transform: scale(1.05);
 }
 
 #hud {
     position: absolute;
     top: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 60%;
-    z-index: 5;
-}
-
-#progress-bar-container {
     width: 100%;
-    height: 10px;
+    padding: 0 50px;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.bar-container {
+    width: 100%;
+    height: 12px;
     background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255,255,255,0.2);
 }
 
-#progress-bar {
-    width: 0%;
-    height: 100%;
-    background: var(--neon-pink);
-    box-shadow: 0 0 10px var(--neon-pink);
-}
+#progress-bar { width: 0%; height: 100%; background: var(--neon-blue); box-shadow: 0 0 10px var(--neon-blue); }
+#boss-health-container { display: none; }
+#boss-health-bar { width: 100%; height: 100%; background: var(--neon-red); box-shadow: 0 0 10px var(--neon-red); }
 
-#boss-dialogue {
+#scare-layer {
     position: absolute;
-    top: 100px;
-    right: 100px;
-    background: white;
-    color: black;
-    padding: 15px;
-    border-radius: 10px;
-    font-weight: bold;
-    max-width: 250px;
-    z-index: 20;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: url('https://i.imgur.com/8QyVf7S.png') no-repeat center center; /* Placeholder for Elias scare */
+    background-size: cover;
+    z-index: 1000;
     display: none;
+    pointer-events: none;
 }
 
-#boss-dialogue::after {
-    content: '';
+#glitch-overlay {
     position: absolute;
-    bottom: -10px;
-    right: 20px;
-    border-width: 10px 10px 0;
-    border-style: solid;
-    border-color: white transparent transparent;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(255, 0, 0, 0.1);
+    z-index: 999;
+    display: none;
+    pointer-events: none;
+    animation: glitch-anim 0.1s infinite;
 }
+
+@keyframes glitch-anim {
+    0% { opacity: 0.2; transform: translate(2px, 2px); }
+    50% { opacity: 0.5; transform: translate(-2px, -2px); }
+    100% { opacity: 0.2; transform: translate(0, 0); }
+}
+
+button {
+    margin-top: 20px;
+    padding: 15px 40px;
+    background: transparent;
+    border: 2px solid var(--neon-blue);
+    color: var(--neon-blue);
+    cursor: pointer;
+    font-size: 1.5rem;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+button:hover { background: var(--neon-blue); color: black; box-shadow: 0 0 30px var(--neon-blue); }
