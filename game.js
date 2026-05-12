@@ -1,5 +1,5 @@
 /**
- * NEON DASH: ANIQUILAÇÃO TOTAL
+ * NEON DASH: ANIQUILAÇÃO TOTAL - ULTIMATE EDITION
  */
 
 const canvas = document.getElementById('gameCanvas');
@@ -7,8 +7,8 @@ const ctx = canvas.getContext('2d');
 
 const CONFIG = {
     GRAVITY: 0.8,
-    JUMP_FORCE: -18,
-    FORWARD_SPEED: 8,
+    JUMP_FORCE: -14,
+    FORWARD_SPEED: 8.5,
     PLAYER_SIZE: 40,
     COLORS: {
         player: '#00f2ff',
@@ -17,7 +17,9 @@ const CONFIG = {
         pad: '#ffff00',
         portal: '#ffaa00',
         elias: '#ff0000',
-        bullet: '#00f2ff'
+        bullet: '#00f2ff',
+        bomb: '#ff5500',
+        laser: 'rgba(255, 0, 0, 0.5)'
     }
 };
 
@@ -28,11 +30,11 @@ let animationId, player, obstacles = [], bullets = [], particles = [], boss = nu
 let cameraX = 0, progress = 0, shakeAmount = 0, gravityDir = 1;
 
 const LEVELS = Array.from({ length: 10 }, (_, i) => ({
-    name: `Phase ${i + 1}`,
-    length: 5000 + i * 2000,
-    color: `hsl(${i * 36}, 50%, 10%)`,
+    name: `Obsession ${i + 1}`,
+    length: 8000 + i * 5000, // Much longer levels
+    color: `hsl(${i * 40}, 60%, 8%)`,
     difficulty: i + 1,
-    hasBoss: i >= 4 // Elias starts appearing at Level 5
+    hasBoss: i >= 4
 }));
 
 class Particle {
@@ -53,15 +55,16 @@ class Particle {
 }
 
 class Bullet {
-    constructor(x, y) {
+    constructor(x, y, vx = 18, vy = 0, color = CONFIG.COLORS.bullet) {
         this.x = x; this.y = y;
-        this.vx = 15;
+        this.vx = vx; this.vy = vy;
+        this.color = color;
     }
-    update() { this.x += this.vx; }
+    update() { this.x += this.vx; this.y += this.vy; }
     draw() {
-        ctx.shadowBlur = 10; ctx.shadowColor = CONFIG.COLORS.bullet;
-        ctx.fillStyle = CONFIG.COLORS.bullet;
-        ctx.fillRect(this.x - cameraX, this.y, 15, 5);
+        ctx.shadowBlur = 10; ctx.shadowColor = this.color;
+        ctx.fillStyle = this.color;
+        ctx.fillRect(this.x - cameraX, this.y, 15, 6);
     }
 }
 
@@ -73,11 +76,11 @@ class Player {
         this.vy = 0; this.rotation = 0; this.isGrounded = true; this.trail = [];
     }
     jump() {
-        if (this.isGrounded) { this.vy = CONFIG.JUMP_FORCE * gravityDir; this.isGrounded = false; }
+        if (true) { this.vy = CONFIG.JUMP_FORCE * gravityDir; this.isGrounded = false; }
     }
     shoot() { bullets.push(new Bullet(this.x + CONFIG.PLAYER_SIZE, this.y + CONFIG.PLAYER_SIZE / 2)); }
     update() {
-        this.x += CONFIG.FORWARD_SPEED;
+        this.x += CONFIG.FORWARD_SPEED + (currentLevelIdx * 0.2);
         this.vy += CONFIG.GRAVITY * gravityDir;
         this.y += this.vy;
 
@@ -89,21 +92,21 @@ class Player {
         } else if (gravityDir === -1 && this.y <= ceilY) {
             this.y = ceilY; this.vy = 0; this.isGrounded = true; this.rotation = 0;
         } else {
-            this.rotation += 0.2 * gravityDir;
+            this.rotation += 0.25 * gravityDir;
             this.isGrounded = false;
         }
         this.trail.push({ x: this.x, y: this.y });
-        if (this.trail.length > 12) this.trail.shift();
+        if (this.trail.length > 15) this.trail.shift();
     }
     draw() {
         this.trail.forEach((p, i) => {
-            ctx.fillStyle = `rgba(0, 242, 255, ${i / 30})`;
+            ctx.fillStyle = `rgba(0, 242, 255, ${i / 40})`;
             ctx.fillRect(p.x - cameraX, p.y, CONFIG.PLAYER_SIZE, CONFIG.PLAYER_SIZE);
         });
         ctx.save();
         ctx.translate(this.x - cameraX + CONFIG.PLAYER_SIZE / 2, this.y + CONFIG.PLAYER_SIZE / 2);
         ctx.rotate(this.rotation);
-        ctx.shadowBlur = 15; ctx.shadowColor = CONFIG.COLORS.player;
+        ctx.shadowBlur = 20; ctx.shadowColor = CONFIG.COLORS.player;
         ctx.fillStyle = CONFIG.COLORS.player;
         ctx.fillRect(-CONFIG.PLAYER_SIZE / 2, -CONFIG.PLAYER_SIZE / 2, CONFIG.PLAYER_SIZE, CONFIG.PLAYER_SIZE);
         ctx.restore();
@@ -114,15 +117,21 @@ class Obstacle {
     constructor(x, y, type) {
         this.x = x; this.y = y; this.type = type;
         this.w = 40; this.h = 40;
-        this.visible = true;
-        if (type === 'GHOST') this.visible = false;
+        this.vy = 0;
+        if (type === 'MOVING') this.vy = 3;
+    }
+    update() {
+        if (this.type === 'MOVING') {
+            this.y += this.vy;
+            if (this.y > canvas.height - 200 || this.y < 150) this.vy *= -1;
+        }
     }
     draw() {
-        if (!this.visible && Math.random() > 0.05) return;
         ctx.save();
         ctx.shadowBlur = 10;
-        if (this.type === 'SPIKE' || this.type === 'GHOST') {
+        if (this.type === 'SPIKE' || this.type === 'GHOST' || this.type === 'MOVING') {
             ctx.fillStyle = CONFIG.COLORS.spike; ctx.shadowColor = CONFIG.COLORS.spike;
+            if (this.type === 'GHOST' && Math.random() > 0.1) ctx.globalAlpha = 0.1;
             ctx.beginPath();
             ctx.moveTo(this.x - cameraX, this.y + this.h);
             ctx.lineTo(this.x - cameraX + this.w / 2, this.y);
@@ -133,7 +142,12 @@ class Obstacle {
             ctx.fillRect(this.x - cameraX, this.y + this.h - 10, this.w, 10);
         } else if (this.type === 'PORTAL') {
             ctx.fillStyle = CONFIG.COLORS.portal; ctx.shadowColor = CONFIG.COLORS.portal;
-            ctx.fillRect(this.x - cameraX, this.y, 20, 150);
+            ctx.fillRect(this.x - cameraX, this.y, 25, 160);
+        } else if (this.type === 'BOMB') {
+            ctx.fillStyle = CONFIG.COLORS.bomb; ctx.shadowColor = CONFIG.COLORS.bomb;
+            ctx.beginPath();
+            ctx.arc(this.x - cameraX + 20, this.y + 20, 20, 0, Math.PI * 2);
+            ctx.fill();
         } else {
             ctx.fillStyle = CONFIG.COLORS.block; ctx.shadowColor = CONFIG.COLORS.block;
             ctx.fillRect(this.x - cameraX, this.y, this.w, this.h);
@@ -143,10 +157,10 @@ class Obstacle {
     checkCollision(p) {
         const ps = CONFIG.PLAYER_SIZE;
         if (p.x + ps > this.x && p.x < this.x + this.w && p.y + ps > this.y && p.y < this.y + this.h) {
-            if (this.type === 'SPIKE' || this.type === 'GHOST') return 'DEATH';
-            if (this.type === 'PAD') { p.vy = CONFIG.JUMP_FORCE * 1.6 * gravityDir; return 'PAD'; }
+            if (['SPIKE', 'GHOST', 'MOVING', 'BOMB'].includes(this.type)) return 'DEATH';
+            if (this.type === 'PAD') { p.vy = CONFIG.JUMP_FORCE * 1.7 * gravityDir; return 'PAD'; }
             if (this.type === 'PORTAL') { gravityDir *= -1; this.type = 'USED'; return 'PORTAL'; }
-            if (p.x + ps - 10 < this.x) return 'DEATH';
+            if (p.x + ps - 12 < this.x) return 'DEATH';
             p.y = gravityDir === 1 ? this.y - ps : this.y + this.h;
             p.vy = 0; p.isGrounded = true; return 'LAND';
         }
@@ -156,60 +170,79 @@ class Obstacle {
 
 class Elias {
     constructor() {
-        this.x = 0; this.y = 200;
-        this.hp = 100;
-        this.maxHp = 100;
-        this.targetY = 200;
+        this.hp = 100 + currentLevelIdx * 50;
+        this.maxHp = this.hp;
+        this.x = 0; this.y = 300;
+        this.targetY = 300;
         this.timer = 0;
         this.isDead = false;
         document.getElementById('boss-health-container').style.display = 'block';
     }
-    update(playerX) {
+    update(p) {
         if (this.isDead) return;
-        this.x = playerX + canvas.width * 0.6;
-        this.y += (this.targetY - this.y) * 0.04;
+        this.x = p.x + canvas.width * 0.6;
+        this.y += (this.targetY - this.y) * 0.05;
         this.timer++;
 
-        if (this.timer % 100 === 0) this.targetY = Math.random() * (canvas.height - 300) + 100;
-        if (this.timer % 60 === 0) this.shoot();
-        if (this.timer % 400 === 0) triggerScare();
+        // Behavior scaling
+        const attackRate = Math.max(20, 80 - currentLevelIdx * 5);
+        
+        if (this.timer % 120 === 0) this.targetY = 150 + Math.random() * (canvas.height - 300);
+        
+        // Attack logic
+        if (this.timer % attackRate === 0) {
+            if (currentLevelIdx < 6) this.shootRegular();
+            else if (currentLevelIdx < 8) this.shootBomb();
+            else this.annihilateAttack();
+        }
 
-        // Hit by bullets
+        if (this.timer % 500 === 0) triggerScare();
+
+        // Check for damage
         bullets.forEach((b, i) => {
-            if (b.x > this.x && b.x < this.x + 100 && b.y > this.y && b.y < this.y + 100) {
+            if (b.x > this.x && b.x < this.x + 120 && b.y > this.y && b.y < this.y + 120) {
                 this.hp -= 5;
                 bullets.splice(i, 1);
-                shakeAmount = 10;
-                createExplosion(this.x + 50, this.y + 50, 'white', 10);
+                shakeAmount = 15;
+                createExplosion(this.x + 60, this.y + 60, 'white', 12);
             }
         });
 
         if (this.hp <= 0) this.die();
         document.getElementById('boss-health-bar').style.width = `${(this.hp / this.maxHp) * 100}%`;
     }
-    shoot() {
-        const type = Math.random() > 0.5 ? 'SPIKE' : 'GHOST';
-        obstacles.push(new Obstacle(this.x, this.y + 30, type));
+    shootRegular() {
+        obstacles.push(new Obstacle(this.x, this.y + 40, 'SPIKE'));
+    }
+    shootBomb() {
+        obstacles.push(new Obstacle(this.x, this.y + 40, 'BOMB'));
+    }
+    annihilateAttack() {
+        // Shoots bullets backwards at the player
+        bullets.push(new Bullet(this.x, this.y + 50, -12, (player.y - this.y) * 0.02, 'red'));
     }
     die() {
         this.isDead = true;
-        createExplosion(this.x + 50, this.y + 50, 'red', 100);
+        createExplosion(this.x + 60, this.y + 60, 'red', 150);
         document.getElementById('boss-health-container').style.display = 'none';
-        shakeAmount = 50;
+        shakeAmount = 60;
     }
     draw() {
         if (this.isDead) return;
         ctx.save();
-        ctx.shadowBlur = 50; ctx.shadowColor = 'red';
+        ctx.shadowBlur = 60; ctx.shadowColor = 'red';
         ctx.fillStyle = 'red';
-        ctx.fillRect(this.x - cameraX, this.y, 100, 100);
-        // Face
+        ctx.fillRect(this.x - cameraX, this.y, 120, 120);
+        // Demon Face
         ctx.fillStyle = 'white';
-        ctx.fillRect(this.x - cameraX + 20, this.y + 30, 20, 20);
-        ctx.fillRect(this.x - cameraX + 60, this.y + 30, 20, 20);
+        ctx.fillRect(this.x - cameraX + 25, this.y + 35, 25, 25);
+        ctx.fillRect(this.x - cameraX + 70, this.y + 35, 25, 25);
         ctx.fillStyle = 'black';
-        ctx.fillRect(this.x - cameraX + 25, this.y + 35, 10, 10);
-        ctx.fillRect(this.x - cameraX + 65, this.y + 35, 10, 10);
+        ctx.fillRect(this.x - cameraX + 30, this.y + 40, 15, 15);
+        ctx.fillRect(this.x - cameraX + 75, this.y + 40, 15, 15);
+        // Mouth
+        ctx.fillStyle = 'white';
+        ctx.fillRect(this.x - cameraX + 30, this.y + 80, 60, 10);
         ctx.restore();
     }
 }
@@ -221,32 +254,38 @@ function triggerScare() {
     const glitch = document.getElementById('glitch-overlay');
     scare.style.display = 'block';
     glitch.style.display = 'block';
-    shakeAmount = 40;
+    shakeAmount = 50;
     setTimeout(() => {
         scare.style.display = 'none';
         glitch.style.display = 'none';
-    }, 200);
+    }, 250);
 }
 
 function generateLevel() {
     obstacles = []; bullets = []; particles = [];
     gravityDir = 1;
     const level = LEVELS[currentLevelIdx];
-    let x = 1000;
-    while (x < level.length - 1000) {
+    let x = 1200;
+    const diff = level.difficulty;
+    
+    while (x < level.length - 1500) {
         const r = Math.random();
-        const y = gravityDir === 1 ? canvas.height - 150 - 40 : 100;
+        const yBase = gravityDir === 1 ? canvas.height - 150 - 40 : 100;
         
-        if (r < 0.2 * level.difficulty) obstacles.push(new Obstacle(x, y, 'SPIKE'));
-        else if (r < 0.3 * level.difficulty) {
-            obstacles.push(new Obstacle(x, y, 'BLOCK'));
-            if (Math.random() > 0.5) obstacles.push(new Obstacle(x + 40, y - 80, 'SPIKE'));
+        if (r < 0.15 * diff) {
+            obstacles.push(new Obstacle(x, yBase, 'SPIKE'));
+            if (diff > 5 && Math.random() > 0.6) obstacles.push(new Obstacle(x + 40, yBase, 'SPIKE'));
         }
-        else if (r < 0.35 * level.difficulty) obstacles.push(new Obstacle(x, y, 'PAD'));
-        else if (r < 0.4 * level.difficulty) obstacles.push(new Obstacle(x, y, 'PORTAL'));
-        else if (r < 0.45 * level.difficulty) obstacles.push(new Obstacle(x, y, 'GHOST'));
+        else if (r < 0.25 * diff) {
+            obstacles.push(new Obstacle(x, yBase, 'BLOCK'));
+            if (diff > 3) obstacles.push(new Obstacle(x, yBase - 80, 'SPIKE'));
+        }
+        else if (r < 0.3 * diff) obstacles.push(new Obstacle(x, yBase, 'PAD'));
+        else if (r < 0.35 * diff) obstacles.push(new Obstacle(x, yBase, 'PORTAL'));
+        else if (r < 0.4 * diff) obstacles.push(new Obstacle(x, yBase, 'GHOST'));
+        else if (r < 0.45 * diff && diff > 4) obstacles.push(new Obstacle(x, 200 + Math.random() * 200, 'MOVING'));
 
-        x += (600 - level.difficulty * 30) + Math.random() * 200;
+        x += (700 - diff * 40) + Math.random() * 200;
     }
     boss = level.hasBoss ? new Elias() : null;
 }
@@ -254,19 +293,27 @@ function generateLevel() {
 function update() {
     if (state !== 'PLAYING') return;
     player.update();
-    cameraX = player.x - 400;
-    if (boss) boss.update(player.x);
-    if (shakeAmount > 0) shakeAmount *= 0.9;
+    cameraX = player.x - (canvas.width * 0.3);
+    if (boss) boss.update(player);
+    if (shakeAmount > 0) shakeAmount *= 0.92;
 
     bullets.forEach((b, i) => {
         b.update();
-        if (b.x > cameraX + canvas.width + 100) bullets.splice(i, 1);
+        // Check bullet hit on player if it's a boss bullet (red)
+        if (b.color === 'red') {
+            if (b.x > player.x && b.x < player.x + CONFIG.PLAYER_SIZE && b.y > player.y && b.y < player.y + CONFIG.PLAYER_SIZE) {
+                gameOver();
+            }
+        }
+        if (b.x > cameraX + canvas.width + 500 || b.x < cameraX - 500) bullets.splice(i, 1);
     });
 
-    for (let i = particles.length - 1; i >= 0; i--) {
-        particles[i].update();
-        if (particles[i].life <= 0) particles.splice(i, 1);
-    }
+    particles.forEach((p, i) => {
+        p.update();
+        if (p.life <= 0) particles.splice(i, 1);
+    });
+
+    obstacles.forEach(o => o.update());
 
     progress = Math.min(100, Math.floor((player.x / LEVELS[currentLevelIdx].length) * 100));
     document.getElementById('progress-bar').style.width = `${progress}%`;
@@ -290,10 +337,10 @@ function render() {
     ctx.fillStyle = LEVELS[currentLevelIdx].color;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     
-    // Limits
-    ctx.fillStyle = 'rgba(255,255,255,0.1)';
-    ctx.fillRect(0, canvas.height - 150, canvas.width, 5);
-    ctx.fillRect(0, 100, canvas.width, 5);
+    // Bounds
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillRect(0, canvas.height - 150, canvas.width, 4);
+    ctx.fillRect(0, 100, canvas.width, 4);
 
     obstacles.forEach(o => o.draw());
     bullets.forEach(b => b.draw());
@@ -319,7 +366,7 @@ function startGame() {
 function gameOver() {
     state = 'GAMEOVER';
     document.getElementById('game-over').classList.remove('hidden');
-    document.getElementById('progress-text').innerText = `Annihilated at: ${progress}%`;
+    document.getElementById('progress-text').innerText = `ERADICATED AT ${progress}%`;
     cancelAnimationFrame(animationId);
 }
 
@@ -330,7 +377,7 @@ function gameWin() {
         localStorage.setItem('neonDashUnlocked', unlockedLevels);
     }
     document.getElementById('win').classList.remove('hidden');
-    document.getElementById('win-text').innerText = currentLevelIdx === 9 ? "ELIAS ANNIHILATED. YOU ARE THE MASTER." : `Phase ${currentLevelIdx + 1} Complete.`;
+    document.getElementById('win-text').innerText = currentLevelIdx === 9 ? "THE COSMOS IS FREE. ELIAS IS DUST." : `Phase ${currentLevelIdx + 1} Cleared.`;
     cancelAnimationFrame(animationId);
 }
 
@@ -342,6 +389,7 @@ function nextLevel() {
 
 function initUI() {
     const grid = document.getElementById('level-grid');
+    grid.innerHTML = '';
     LEVELS.forEach((l, i) => {
         const card = document.createElement('div');
         card.className = `level-card ${i + 1 > unlockedLevels ? 'locked' : ''}`;
