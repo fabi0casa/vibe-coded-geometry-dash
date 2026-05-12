@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Synthwave Arcade Hub</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="synth-container">
+        <!-- Hub Menu -->
+        <section id="hub-menu" class="screen active">
+            <header>
+                <h1 class="neon-text">ARCADE HUB</h1>
+                <p class="subtitle">SELECT YOUR CHALLENGE</p>
+            </header>
+            <div class="game-grid">
+                <div class="game-card" onclick="hub.launch('snake')">
+                    <div class="card-icon">🐍</div>
+                    <h3>SYNTH SNAKE</h3>
+                    <button class="neon-btn mini">PLAY</button>
+                </div>
+                <div class="game-card" onclick="hub.launch('tetris')">
+                    <div class="card-icon">🧱</div>
+                    <h3>NEON TETRIS</h3>
+                    <button class="neon-btn mini">PLAY</button>
+                </div>
+                <div class="game-card" onclick="hub.launch('runner')">
+                    <div class="card-icon">🏃</div>
+                    <h3>CYBER RUNNER</h3>
+                    <button class="neon-btn mini">PLAY</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Game Screens -->
+        <section id="game-screen" class="screen">
+            <header>
+                <div class="hud">
+                    <button class="back-btn" onclick="hub.showMenu()">← HUB</button>
+                    <h2 id="game-title" class="neon-text-small">GAME</h2>
+                    <div class="scores">
+                        <div>SCORE: <span id="current-score">000</span></div>
+                        <div>HIGH: <span id="high-score">000</span></div>
+                    </div>
+                </div>
+            </header>
+
+            <main id="game-container">
+                <div id="game-canvas-wrapper">
+                    <!-- Games will render here -->
+                    <div id="snake-board" class="game-layer"></div>
+                    <div id="tetris-board" class="game-layer"></div>
+                    <div id="runner-board" class="game-layer">
+                        <canvas id="runner-canvas"></canvas>
+                    </div>
+                </div>
+
+                <!-- Overlays -->
+                <div id="game-overlay" class="overlay">
+                    <h2 id="overlay-title" class="neon-text-magenta">GAME OVER</h2>
+                    <p id="overlay-msg">FINAL SCORE: 0</p>
+                    <button id="retry-btn" class="neon-btn">TRY AGAIN</button>
+                </div>
+            </main>
+        </section>
+
+        <footer>
+            <div class="grid-floor"></div>
+        </footer>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/hub.js"></script>
+    <script src="js/snake.js"></script>
+    <script src="js/tetris.js"></script>
+    <script src="js/runner.js"></script>
+</body>
+</html>
