@@ -1,5 +1,5 @@
 /**
- * NEON DASH - A Rhythm-based Platformer
+ * NEON DASH: ELIAS' WRATH
  */
 
 const canvas = document.getElementById('gameCanvas');
@@ -7,23 +7,27 @@ const ctx = canvas.getContext('2d');
 
 // --- Configuration ---
 const CONFIG = {
-    GRAVITY: 0.8,
+    GRAVITY: 0.01,
     JUMP_FORCE: -14,
     FORWARD_SPEED: 7,
     GROUND_Y: 450,
     PLAYER_SIZE: 40,
-    LEVEL_LENGTH: 15000, // Total X distance to win
     COLORS: {
         player: '#00f2ff',
         spike: '#ff00ea',
         block: '#ffffff',
         ground: '#1a1a2e',
-        trail: 'rgba(0, 242, 255, 0.3)'
-    }   
+        pad: '#ffff00',
+        portal: '#ffaa00',
+        elias: '#ff0000',
+        egg: '#ffffff'
+    }
 };
 
 // --- Game State ---
 let state = 'MENU';
+let currentLevelIdx = 0;
+let unlockedLevels = parseInt(localStorage.getItem('neonDashUnlocked')) || 1;
 let animationId;
 let player;
 let obstacles = [];
@@ -31,26 +35,27 @@ let particles = [];
 let cameraX = 0;
 let progress = 0;
 let shakeAmount = 0;
+let gravityDir = 1; // 1 for normal, -1 for flipped
+let boss = null;
+
+const LEVELS = [
+    { name: 'The Spark', length: 5000, color: '#1a1a2e', type: 'NORMAL' },
+    { name: 'Upside Down', length: 7000, color: '#2e1a1a', type: 'PORTALS' },
+    { name: 'BOSS: ELIAS', length: 10000, color: '#1a2e1a', type: 'BOSS' }
+];
 
 // --- Classes ---
 
 class Particle {
     constructor(x, y, color) {
-        this.x = x;
-        this.y = y;
+        this.x = x; this.y = y;
         this.vx = (Math.random() - 0.5) * 10;
         this.vy = (Math.random() - 0.5) * 10;
         this.life = 1.0;
         this.color = color;
         this.size = Math.random() * 5 + 2;
     }
-
-    update() {
-        this.x += this.vx;
-        this.y += this.vy;
-        this.life -= 0.02;
-    }
-
+    update() { this.x += this.vx; this.y += this.vy; this.life -= 0.02; }
     draw() {
         ctx.globalAlpha = this.life;
         ctx.fillStyle = this.color;
@@ -60,10 +65,7 @@ class Particle {
 }
 
 class Player {
-    constructor() {
-        this.reset();
-    }
-
+    constructor() { this.reset(); }
     reset() {
         this.x = 100;
         this.y = CONFIG.GROUND_Y - CONFIG.PLAYER_SIZE;
@@ -72,315 +74,196 @@ class Player {
         this.isGrounded = true;
         this.trail = [];
     }
-
     jump() {
         if (this.isGrounded) {
-            this.vy = CONFIG.JUMP_FORCE;
+            this.vy = CONFIG.JUMP_FORCE * gravityDir;
             this.isGrounded = false;
         }
     }
-
     update() {
-        // Horizontal movement
         this.x += CONFIG.FORWARD_SPEED;
-
-        // Physics
-        this.vy += CONFIG.GRAVITY;
+        this.vy += CONFIG.GRAVITY * gravityDir;
         this.y += this.vy;
 
-        // Ground collision
-        if (this.y + CONFIG.PLAYER_SIZE >= CONFIG.GROUND_Y) {
-            this.y = CONFIG.GROUND_Y - CONFIG.PLAYER_SIZE;
-            this.vy = 0;
-            this.isGrounded = true;
-            this.rotation = 0;
+        // Floor/Ceiling collisions
+        const floorY = gravityDir === 1 ? CONFIG.GROUND_Y : 50;
+        const ceilY = gravityDir === 1 ? 50 : CONFIG.GROUND_Y;
+
+        if (gravityDir === 1 && this.y + CONFIG.PLAYER_SIZE >= floorY) {
+            this.y = floorY - CONFIG.PLAYER_SIZE; this.vy = 0; this.isGrounded = true; this.rotation = 0;
+        } else if (gravityDir === -1 && this.y <= floorY) {
+            this.y = floorY; this.vy = 0; this.isGrounded = true; this.rotation = 0;
         } else {
-            // Rotation in air
-            this.rotation += 0.15;
+            this.rotation += 0.15 * gravityDir;
+            this.isGrounded = false;
         }
 
-        // Trail
         this.trail.push({ x: this.x, y: this.y });
         if (this.trail.length > 10) this.trail.shift();
     }
-
     draw() {
-        // Draw Trail
-        ctx.fillStyle = CONFIG.COLORS.trail;
         this.trail.forEach((p, i) => {
-            const size = (CONFIG.PLAYER_SIZE * (i / 10));
-            ctx.fillRect(p.x - cameraX + (CONFIG.PLAYER_SIZE - size) / 2, p.y + (CONFIG.PLAYER_SIZE - size) / 2, size, size);
+            ctx.fillStyle = `rgba(0, 242, 255, ${i / 20})`;
+            ctx.fillRect(p.x - cameraX, p.y, CONFIG.PLAYER_SIZE, CONFIG.PLAYER_SIZE);
         });
-
-        // Draw Player
         ctx.save();
         ctx.translate(this.x - cameraX + CONFIG.PLAYER_SIZE / 2, this.y + CONFIG.PLAYER_SIZE / 2);
         ctx.rotate(this.rotation);
-        
-        // Neon Glow
-        ctx.shadowBlur = 15;
-        ctx.shadowColor = CONFIG.COLORS.player;
+        ctx.shadowBlur = 15; ctx.shadowColor = CONFIG.COLORS.player;
         ctx.fillStyle = CONFIG.COLORS.player;
         ctx.fillRect(-CONFIG.PLAYER_SIZE / 2, -CONFIG.PLAYER_SIZE / 2, CONFIG.PLAYER_SIZE, CONFIG.PLAYER_SIZE);
-        
-        // Inner detail
-        ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-        ctx.strokeRect(-CONFIG.PLAYER_SIZE / 2 + 5, -CONFIG.PLAYER_SIZE / 2 + 5, CONFIG.PLAYER_SIZE - 10, CONFIG.PLAYER_SIZE - 10);
-        
         ctx.restore();
     }
 }
 
 class Obstacle {
-    constructor(x, type) {
-        this.x = x;
-        this.type = type; // 'SPIKE' or 'BLOCK'
-        this.w = 40;
-        this.h = type === 'SPIKE' ? 40 : 40;
-        this.y = CONFIG.GROUND_Y - this.h;
+    constructor(x, y, type) {
+        this.x = x; this.y = y; this.type = type;
+        this.w = 40; this.h = 40;
     }
-
     draw() {
         ctx.save();
+        ctx.shadowBlur = 10;
         if (this.type === 'SPIKE') {
-            ctx.shadowBlur = 10;
-            ctx.shadowColor = CONFIG.COLORS.spike;
-            ctx.fillStyle = CONFIG.COLORS.spike;
+            ctx.fillStyle = CONFIG.COLORS.spike; ctx.shadowColor = CONFIG.COLORS.spike;
             ctx.beginPath();
             ctx.moveTo(this.x - cameraX, this.y + this.h);
             ctx.lineTo(this.x - cameraX + this.w / 2, this.y);
             ctx.lineTo(this.x - cameraX + this.w, this.y + this.h);
             ctx.fill();
+        } else if (this.type === 'PAD') {
+            ctx.fillStyle = CONFIG.COLORS.pad; ctx.shadowColor = CONFIG.COLORS.pad;
+            ctx.fillRect(this.x - cameraX, this.y + this.h - 10, this.w, 10);
+        } else if (this.type === 'PORTAL') {
+            ctx.fillStyle = CONFIG.COLORS.portal; ctx.shadowColor = CONFIG.COLORS.portal;
+            ctx.fillRect(this.x - cameraX, this.y, 20, 100);
         } else {
-            ctx.shadowBlur = 5;
-            ctx.shadowColor = CONFIG.COLORS.block;
-            ctx.fillStyle = CONFIG.COLORS.block;
+            ctx.fillStyle = CONFIG.COLORS.block; ctx.shadowColor = CONFIG.COLORS.block;
             ctx.fillRect(this.x - cameraX, this.y, this.w, this.h);
-            ctx.strokeStyle = '#333';
-            ctx.strokeRect(this.x - cameraX, this.y, this.w, this.h);
         }
         ctx.restore();
     }
-
     checkCollision(p) {
-        const px = p.x;
-        const py = p.y;
         const ps = CONFIG.PLAYER_SIZE;
-
-        if (this.type === 'SPIKE') {
-            // Simplified spike collision (rect-rect for robustness)
-            // Making it slightly smaller for "fairness"
-            const padding = 8;
-            const hit = (px + ps - padding > this.x && 
-                         px + padding < this.x + this.w && 
-                         py + ps - padding > this.y && 
-                         py + padding < this.y + this.h);
-            return hit ? 'DEATH' : false;
-        } else {
-            // Block collision
-            if (px + ps > this.x && px < this.x + this.w && py + ps > this.y && py < this.y + this.h) {
-                // If hitting the side -> Death
-                if (px + ps - 10 < this.x) return 'DEATH';
-                // If hitting from top -> Land
-                if (py + ps - 15 < this.y) {
-                    p.y = this.y - ps;
-                    p.vy = 0;
-                    p.isGrounded = true;
-                    p.rotation = 0;
-                    return 'LANDED';
-                }
-                return 'DEATH';
-            }
+        if (p.x + ps > this.x && p.x < this.x + this.w && p.y + ps > this.y && p.y < this.y + this.h) {
+            if (this.type === 'SPIKE') return 'DEATH';
+            if (this.type === 'PAD') { p.vy = CONFIG.JUMP_FORCE * 1.5 * gravityDir; return 'PAD'; }
+            if (this.type === 'PORTAL') { gravityDir *= -1; this.type = 'USED'; return 'PORTAL'; }
+            if (p.x + ps - 10 < this.x) return 'DEATH';
+            return 'LAND';
         }
         return false;
     }
 }
 
-// --- Level Generation ---
-function generateLevel() {
-    obstacles = [];
-    // Start obstacles after 800px
-    let currentX = 800;
-    
-    // Level Design Logic
-    while (currentX < CONFIG.LEVEL_LENGTH - 1000) {
-        const rand = Math.random();
+class Elias {
+    constructor() {
+        this.x = 800; this.y = 200;
+        this.targetY = 200;
+        this.timer = 0;
+        this.dialogueIdx = 0;
+        this.dialogues = [
+            "Meu nome é Elias...",
+            "ENTÃO!!!",
+            "FAÇAM MEUS OVOS!"
+        ];
+    }
+    update(playerX) {
+        this.x = playerX + 600;
+        this.y += (this.targetY - this.y) * 0.05;
+        this.timer++;
         
-        if (rand < 0.4) {
-            // Single spike
-            obstacles.push(new Obstacle(currentX, 'SPIKE'));
-            currentX += 400 + Math.random() * 200;
-        } else if (rand < 0.7) {
-            // Triple spike
-            obstacles.push(new Obstacle(currentX, 'SPIKE'));
-            obstacles.push(new Obstacle(currentX + 45, 'SPIKE'));
-            obstacles.push(new Obstacle(currentX + 90, 'SPIKE'));
-            currentX += 600 + Math.random() * 200;
-        } else {
-            // Block jump
-            obstacles.push(new Obstacle(currentX, 'BLOCK'));
-            obstacles.push(new Obstacle(currentX + 40, 'BLOCK'));
-            currentX += 500 + Math.random() * 300;
+        if (this.timer % 120 === 0) {
+            this.targetY = 100 + Math.random() * 300;
+            if (this.dialogueIdx < this.dialogues.length) {
+                showDialogue(this.dialogues[this.dialogueIdx++]);
+            }
+            if (this.dialogueIdx >= 3) this.shoot();
         }
+    }
+    shoot() {
+        obstacles.push(new Obstacle(this.x, this.y + 20, 'SPIKE')); // Elias' Eggs are just spikes for now
+    }
+    draw() {
+        ctx.save();
+        ctx.shadowBlur = 30; ctx.shadowColor = 'red';
+        ctx.fillStyle = 'red';
+        ctx.fillRect(this.x - cameraX, this.y, 80, 80);
+        ctx.fillStyle = 'white';
+        ctx.fillRect(this.x - cameraX + 15, this.y + 20, 15, 15);
+        ctx.fillRect(this.x - cameraX + 50, this.y + 20, 15, 15);
+        ctx.restore();
     }
 }
 
-// --- Game Loop ---
+// --- Logic ---
+
+function selectLevel(idx) {
+    if (idx + 1 > unlockedLevels) return;
+    currentLevelIdx = idx;
+    startGame();
+}
+
+function generateLevel() {
+    obstacles = [];
+    gravityDir = 1;
+    const level = LEVELS[currentLevelIdx];
+    let x = 800;
+    while (x < level.length - 1000) {
+        const r = Math.random();
+        if (r < 0.3) obstacles.push(new Obstacle(x, CONFIG.GROUND_Y - 40, 'SPIKE'));
+        else if (r < 0.5) obstacles.push(new Obstacle(x, CONFIG.GROUND_Y - 40, 'BLOCK'));
+        else if (r < 0.6 && level.type !== 'NORMAL') obstacles.push(new Obstacle(x, CONFIG.GROUND_Y - 40, 'PAD'));
+        else if (r < 0.7 && level.type === 'PORTALS') obstacles.push(new Obstacle(x, CONFIG.GROUND_Y - 100, 'PORTAL'));
+        x += 400 + Math.random() * 300;
+    }
+    boss = level.type === 'BOSS' ? new Elias() : null;
+}
 
 function update() {
-    if (state !== 'PLAYING') {
-        if (state === 'GAMEOVER') {
-            updateParticles();
-            render();
-            animationId = requestAnimationFrame(update);
-        }
-        return;
-    }
-
+    if (state !== 'PLAYING') return;
     player.update();
     cameraX = player.x - 200;
+    if (boss) boss.update(player.x);
     
-    // Camera shake decay
-    if (shakeAmount > 0) shakeAmount *= 0.9;
-
-    // Update particles
-    updateParticles();
-
-    // Update progress
-    progress = Math.min(100, Math.floor((player.x / CONFIG.LEVEL_LENGTH) * 100));
+    progress = Math.min(100, Math.floor((player.x / LEVELS[currentLevelIdx].length) * 100));
     document.getElementById('progress-bar').style.width = `${progress}%`;
 
-    // Collision detection
     for (let obs of obstacles) {
         if (obs.x < cameraX - 100) continue;
-        if (obs.x > cameraX + canvas.width + 100) break;
-
-        const collision = obs.checkCollision(player);
-        if (collision === 'DEATH') {
-            createExplosion(player.x, player.y);
-            gameOver();
-            return;
-        }
+        const col = obs.checkCollision(player);
+        if (col === 'DEATH') return gameOver();
     }
 
-    // Win check
-    if (player.x >= CONFIG.LEVEL_LENGTH) {
-        gameWin();
-        return;
-    }
-
+    if (player.x >= LEVELS[currentLevelIdx].length) return gameWin();
     render();
     animationId = requestAnimationFrame(update);
 }
 
-function updateParticles() {
-    for (let i = particles.length - 1; i >= 0; i--) {
-        particles[i].update();
-        if (particles[i].life <= 0) particles.splice(i, 1);
-    }
-}
-
-function createExplosion(x, y) {
-    shakeAmount = 20;
-    for (let i = 0; i < 30; i++) {
-        particles.push(new Particle(x + CONFIG.PLAYER_SIZE/2, y + CONFIG.PLAYER_SIZE/2, CONFIG.COLORS.player));
-    }
-}
-
 function render() {
-    ctx.save();
-    
-    // Apply Shake
-    if (shakeAmount > 0.5) {
-        ctx.translate((Math.random() - 0.5) * shakeAmount, (Math.random() - 0.5) * shakeAmount);
-    }
-
-    // Clear
-    ctx.fillStyle = CONFIG.COLORS.ground;
+    ctx.fillStyle = LEVELS[currentLevelIdx].color;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    
-    // Draw Parallax Stars/Dots
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
-    for (let i = 0; i < 50; i++) {
-        const x = (i * 250 - cameraX * 0.2) % canvas.width;
-        const y = (i * 137) % CONFIG.GROUND_Y;
-        ctx.fillRect(x < 0 ? x + canvas.width : x, y, 2, 2);
-    }
-    
-    // Draw Ground
-    ctx.fillStyle = '#05050a';
-    ctx.fillRect(0, CONFIG.GROUND_Y, canvas.width, canvas.height - CONFIG.GROUND_Y);
-    ctx.strokeStyle = CONFIG.COLORS.player;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, CONFIG.GROUND_Y);
-    ctx.lineTo(canvas.width, CONFIG.GROUND_Y);
-    ctx.stroke();
-
-    // Draw Obstacles
-    obstacles.forEach(obs => {
-        if (obs.x > cameraX - 100 && obs.x < cameraX + canvas.width + 100) {
-            obs.draw();
-        }
-    });
-
-    // Draw Particles
-    particles.forEach(p => p.draw());
-
-    // Draw Player
-    if (state === 'PLAYING') {
-        player.draw();
-    }
-    
-    ctx.restore();
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, CONFIG.GROUND_Y, canvas.width, 2);
+    ctx.fillRect(0, 50, canvas.width, 2);
+    obstacles.forEach(o => o.draw());
+    if (boss) boss.draw();
+    player.draw();
 }
 
-// --- UI & Controls ---
-
-function init() {
-    // Setup Canvas
-    resize();
-    window.addEventListener('resize', resize);
-
-    player = new Player();
-    
-    // Event Listeners
-    window.addEventListener('keydown', (e) => {
-        if (e.code === 'Space') handleInput();
-    });
-    canvas.addEventListener('mousedown', handleInput);
-    
-    document.getElementById('start-btn').onclick = startGame;
-    document.getElementById('retry-btn').onclick = startGame;
-    document.getElementById('play-again-btn').onclick = startGame;
-}
-
-function handleInput() {
-    if (state === 'PLAYING') {
-        player.jump();
-    }
-}
-
-function resize() {
-    const container = document.getElementById('game-container');
-    canvas.width = container.clientWidth;
-    canvas.height = container.clientHeight;
+function showDialogue(text) {
+    const el = document.getElementById('boss-dialogue');
+    el.innerText = text;
+    el.style.display = 'block';
+    setTimeout(() => el.style.display = 'none', 2000);
 }
 
 function startGame() {
     state = 'PLAYING';
-    player.reset();
-    particles = [];
-    shakeAmount = 0;
-    cameraX = 0;
-    progress = 0;
+    player = new Player();
     generateLevel();
-    
-    // UI
-    document.querySelectorAll('.overlay').forEach(el => el.classList.add('hidden'));
+    document.querySelectorAll('.overlay').forEach(e => e.classList.add('hidden'));
     document.getElementById('hud').classList.remove('hidden');
-    
-    if (animationId) cancelAnimationFrame(animationId);
     update();
 }
 
@@ -393,9 +276,31 @@ function gameOver() {
 
 function gameWin() {
     state = 'WIN';
+    if (currentLevelIdx + 1 === unlockedLevels && unlockedLevels < 3) {
+        unlockedLevels++;
+        localStorage.setItem('neonDashUnlocked', unlockedLevels);
+    }
     document.getElementById('win').classList.remove('hidden');
+    document.getElementById('win-text').innerText = currentLevelIdx === 2 ? "ELIAS DEFEATED!" : "Level Clear!";
     cancelAnimationFrame(animationId);
 }
 
-// Boot
-init();
+function showMenu() {
+    location.reload(); // Simplest way to reset state
+}
+
+function nextLevel() {
+    if (currentLevelIdx < 2) {
+        currentLevelIdx++;
+        startGame();
+    } else {
+        showMenu();
+    }
+}
+
+// Init
+canvas.width = 1200; canvas.height = 600;
+window.addEventListener('keydown', e => { if (e.code === 'Space') player.jump(); });
+canvas.addEventListener('mousedown', () => player.jump());
+if (unlockedLevels >= 2) document.getElementById('card-1').classList.remove('locked');
+if (unlockedLevels >= 3) document.getElementById('card-2').classList.remove('locked');
