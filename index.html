@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Dash</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="ui-layer">
+            <div id="menu" class="overlay">
+                <h1>NEON DASH</h1>
+                <p>Press SPACE or CLICK to Jump</p>
+                <button id="start-btn">START GAME</button>
+            </div>
+            <div id="game-over" class="overlay hidden">
+                <h1>CRASHED</h1>
+                <p id="progress-text">Progress: 0%</p>
+                <button id="retry-btn">RETRY</button>
+            </div>
+            <div id="win" class="overlay hidden">
+                <h1>LEVEL CLEAR!</h1>
+                <p>You mastered the rhythm.</p>
+                <button id="play-again-btn">PLAY AGAIN</button>
+            </div>
+            <div id="hud" class="hidden">
+                <div id="progress-bar-container">
+                    <div id="progress-bar"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="game.js"></script>
+</body>
+</html>
